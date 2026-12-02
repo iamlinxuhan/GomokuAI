@@ -100,6 +100,11 @@ struct SearchConfig {
     int lmr = 0;                    // 晚着法削减（`enhanced=0` 时无意义）
     int extend = 0;                 // 强制着法延伸（`enhanced=0` 时无意义）
 
+    //: 活三威胁延伸：轮到我方时，若**对手**有活三以上（`threatPower > 0`），
+    //: 静止搜索不允许 stand-pat，必须把对手的威胁点搜完。默认 0，保持低档与
+    //: Python 参考实现的逐字一致；由需要它的档位显式下发。
+    int threatExt = 0;
+
     //: Gomocup 开局书。**默认 0 = 不查**，所以老报文（以及低档 1–2）的
     //: 搜索路径逐位不变。只有中级及以上由 Python 下发 1。
     //:
@@ -118,6 +123,9 @@ struct SearchConfig {
     int proofMode = 0;              // 0 关，1 VCF-only，2 VCT
     double proofTime = 1.0;         // 秒；同时被剩余预算的一半封顶
     int64_t proofNodes = 1000000;   // 节点上限，用尽即 UNKNOWN
+    //: 1 = 完备证明（守方枚举全部空点，慢而严格）；0 = 快速模式（只在攻方
+    //: 有活三以上时收缩，低档预算用）。**默认 1**：不显式下发时保持完备。
+    int proofFull = 1;
 };
 
 //: 一次搜索的诊断结果。字段名与 Python `info` 逐字对应 —— 它是跨进程契约，
@@ -269,6 +277,7 @@ private:
     bool enhanced_ = false;
     bool lmr_ = false;
     bool extend_ = false;
+    bool threatExt_ = false;
     //: **当前迭代的根深度。** 延伸的"路径欠账"靠它算：
     //: `debt = ply + depth - iterRootDepth_`，恰好等于这条线上累计延伸了几层。
     //: 每轮迭代在 `think` 里更新（`root` 以 `depth-1` 进入 ply=1，所以根的

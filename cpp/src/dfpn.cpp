@@ -221,9 +221,32 @@ private:
             setWin(ni, depth + 1);
             return;
         }
-        // 2) 对手已经能成五 —— 冲四压不住五。与 `vcfRec` 同一行判定。
-        if (fivePointsFor(opp_).any()) {
-            setNoWin(ni);
+        // 2) 对手能成五：冲四压不住五，但**挡点本身**可能是唯一不输的着法。
+        //    VCF（mode 1）只允许四/五，挡点若同时不成四则这条线没有 VCF；VCT
+        //    （mode 2）允许安静的挡点，挡完轮守方走 —— 这正是"双方都有成五点"
+        //    的局面。旧版在这里一律 setNoWin，于是 VCT 在最需要它的局面里
+        //    一个节点就放弃（线上表现为 state=UNKNOWN nodes=1）。
+        const Bits361 oppFive = fivePointsFor(opp_);
+        if (oppFive.any()) {
+            if (oppFive.count() >= 2) {      // 挡不过来
+                setNoWin(ni);
+                return;
+            }
+            const int blk = oppFive.lowestIndex();
+            const bool made = bd_.make(blk, me_);
+            const bool foul = isFoulFor(blk, made, me_);
+            // VCF 要求这一手同时做出四；VCT 允许安静挡点。
+            const bool threat = fivePointsFor(me_).any();
+            bd_.unmake(blk, me_);
+            if (foul || (cfg_.mode == 1 && !threat)) {
+                setNoWin(ni);
+                return;
+            }
+            const uint32_t ci = newChild(blk, opp_);
+            DfpnNode& node = pool_[ni];
+            node.firstChild = ci;
+            node.nChildren = 1;
+            node.expanded = 1;
             return;
         }
         // 3) 候选：能做出四的空点（`hotPoints` 含五点，五点已在第 1 步处理）。
@@ -303,10 +326,18 @@ private:
             first = newChild(attFive.lowestIndex(), me_);
             count = 1;
         } else {
-            // 活三之后的守方：应手集是**全部空点**。少枚举一格，那个格子上的
-            // 反冲四就可能被漏掉，WIN 就变成了假话。禁手点不是合法着法，剔除
-            // 它不会漏掉任何真实应手。
-            const Bits361 empty = ~bd_.occupied();
+            // 守方应手集：
+            //   * 攻方当前**有活三以上**（强制威胁）→ 只枚举威胁相关点。
+            //     此时远离棋子的 pass 等价于放弃，必然输给强制线；能真正改变
+            //     结论的只有挡点与反冲四点，二者都在 `hotPoints` 里。
+            //   * 攻方**没有威胁**（例如刚刚安静挡五之后）→ 仍枚举全部空点。
+            //     这一层是守方的自由着，预防性应手可能解掉后续线路，不能省。
+            const bool forcing = bd_.threatPower[me_ - 1] > 0;
+            const Bits361 empty =
+                (cfg_.fullDefender || !forcing)
+                    ? ~bd_.occupied()
+                    : (hotPoints(bd_.bitsOf(opp_), bd_.bitsOf(me_)) |
+                       hotPoints(bd_.bitsOf(me_), bd_.bitsOf(opp_)));
             for (int wi = 0; wi < Bits361::WORDS; ++wi) {
                 uint64_t m = empty.w[wi];
                 while (m) {

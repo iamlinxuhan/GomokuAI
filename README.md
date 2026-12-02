@@ -21,7 +21,7 @@ Ed25519 signature.
 ![Python](https://img.shields.io/badge/Python-3.11%20%7C%203.13-blue)
 ![PySide6](https://img.shields.io/badge/PySide6-6.x-green)
 ![NumPy](https://img.shields.io/badge/NumPy-✓-orange)
-![Version](https://img.shields.io/badge/version-4.5.1-brightgreen)
+![Version](https://img.shields.io/badge/version-4.6.0-brightgreen)
 ![License](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)
 
 > **macOS users: this repository ships no macOS build** (it has never been
@@ -40,22 +40,23 @@ Ed25519 signature.
 
 ---
 
-## What's new in v4.4.0
+## What's new in v4.6.0
 
-- **Board size is selectable.** 9/13/15/19, default **15×15**, across single
-  player, local match, LAN, logs and review. On the C++ side each size is a
-  separate compile, so no hot path gained a runtime branch.
-- **The Gomocup 2026 official openings are in the book** — all 24 published
-  lines, every prefix of each, expanded through the eight D4 symmetries at
-  startup. A lookup is one hash at the root.
-- **DFPN proof search** ships with the binary in two flavours, VCF-only and VCT.
-  It is wired in parallel to the main search and **stays off by default**: the
-  A/B gate was not met (details below).
-- **Automatic updates** for the Windows installer, the Windows portable build and
-  the Linux AppImage: `SHA256SUMS` + detached Ed25519 signature, draft releases
-  that only go live after the offline signing step.
-- **Linux ships AppImage**; the eight bare executables are gone. Logging is
-  switched on with `--debug` or `GOMOKUAI_LOG=1` on any build.
+- **DFPN proof search is on by default from Beginner upward (VCT).** Beginner and
+  Intermediate use the fast mode — the defender set shrinks to threat-related
+  points only when the attacker has a live three or better — with 2 s / 4 s
+  budgets. Advanced, Grandmaster and Gomocup use the complete mode, enumerating
+  every empty point, with 6 s / 8 s / 120 s.
+- **Fixed the early exit when both sides have a five-point threat.** VCT used to
+  return `NO_WIN` as soon as the opponent could make five (degraded to
+  `UNKNOWN`), expanding a single node; a lone block point is now the attacker's
+  only candidate and the search continues. Replays: after White's H13, 44k nodes
+  prove a Black win; after White's G8, 5.9 s / 245k nodes.
+- **The custom difficulty gained a proof-completeness switch** (fast / complete)
+  and now enables proof search by default.
+- **The old A/B's zero takeovers is no longer a veto**: it measured self-play,
+  not the failure mode where a quiet opponent move sets up a 20-ply VCT kill.
+  The fast mode remains a heuristic; only the complete mode is strict.
 
 ---
 
@@ -88,7 +89,7 @@ engine's own model, not a calibrated probability.
 | **Move ordering** | History heuristic, killer moves, winning-point priority |
 | **Time control** | Hard deadline + iterative deepening + aspiration windows + cooperative cancellation |
 | **Opening book** | Gomocup 2026 lines with every prefix, expanded through D4, looked up once at the root; the small four-ply book still serves levels 1–2 |
-| **DFPN** | Two proof-search modes (VCF-only, VCT) beside the main search; off by default |
+| **DFPN** | Two proof-search modes (VCF-only, VCT) beside the main search; on from Beginner up (fast at Beginner/Intermediate, complete from Advanced) |
 | **Enhanced search** | LMR + forced-move extension, enabled for Advanced and Grandmaster |
 
 ### Interface
@@ -424,16 +425,23 @@ own board and arena, sharing only the read-only root position and the cancel
 flag. A `WIN` is applied at the end of the current iteration; a faster or equally
 fast mate already found by the main search is kept.
 
-**The A/B gate was not met.** `tools/ab_proof.py`, five levels, 1.5 s per move,
-32 self-play games and 9 fixed positions:
+**On by default, in two grades.** Beginner and Intermediate use the fast mode:
+the defender set shrinks to threat-related points only while the attacker has a
+live three or better, and free-move nodes still enumerate every empty point.
+Advanced, Grandmaster and Gomocup use the complete mode, where the defender
+always enumerates every empty point. Budgets are 2 / 4 / 6 / 8 / 120 seconds,
+each capped at half of the remaining time for the move.
 
-| Arm | Win rate | Takeovers | Moves differing from proof-off |
-|---|---|---|---|
-| Mode 1 (VCF-only) | 50.0% | 0 / 264 | 0 / 9 |
-| Mode 2 (VCT) | 50.0% | 0 / 287 | 0 / 9 |
+The default comes from two failure logs from December 2026: a quiet opponent move
+(M8 / E13) set up a VCT kill more than 20 plies deep that a 4–10 ply main search
+could not see. With the mutual-five early exit fixed, White's H13 position is
+proved in 44k nodes and White's G8 position in 5.9 s / 245k nodes. The old A/B
+(1.5 s per move, zero takeovers) still stands, but it measured self-play rather
+than this "opponent builds a long kill" failure mode.
 
-With no measured improvement, `proof_mode` stays 0 at all six levels. The code
-remains reachable through explicit configuration.
+The fast mode is a heuristic: it proves G8 in 5.9 s, while the complete mode does
+not prove the same position in 162 s. Lower levels get an optimistic verdict;
+that is the "fast at low levels, strict at high levels" trade-off.
 
 ---
 
@@ -629,6 +637,7 @@ repository is ours.
 
 | Version | Date | Contents |
 |---|---|---|
+| **v4.6.0** | 2026-12-03 | **DFPN proof search is on by default from Beginner upward, and the mutual-five early exit is fixed.** VCT used to return `NO_WIN` (degraded to `UNKNOWN`) as soon as the opponent could make five, expanding a single node; a lone block point is now the attacker's only candidate and the search continues, while two or more five points still lose. Beginner/Intermediate use the fast mode (defender set shrinks only while the attacker has a live three or better, 2 s / 4 s); Advanced/Grandmaster/Gomocup use the complete mode (every empty point, 6 s / 8 s / 120 s). The custom difficulty gained a proof-completeness switch. Replay evidence: White's H13 position is proved in 44k nodes, White's G8 position in 5.9 s / 245k nodes; earlier decision points need 60–120 s and are Gomocup-only. The old A/B still shows zero takeovers, but self-play did not cover this "opponent builds a 20-ply VCT kill" failure mode. |
 | **v4.5.1** | 2026-11-17 | **Fixed the v4.5.0 Linux and 32-bit builds crashing on startup.** The packaging excludes cut `numpy._core._multiarray_tests`, which numpy 1.24 — the apt build used inside the Linux containers — imports while registering docstrings; the frozen app died with `ModuleNotFoundError` before the window opened. The numpy excludes are gone; nothing else changed. |
 | **v4.5.0** | 2026-11-17 | **The UI moved to Qt 6 (PySide6), with PyQt5 kept for 32-bit builds.** A single `qt_compat` module picks PySide6 wherever it exists and falls back to PyQt5 on i386/armv7, which have no Qt 6 wheels; signals keep their `pyqtSignal` names, so the UI code carries no binding checks. Packaging follows the same split: `PySide6-Essentials` on 64-bit, apt's PyQt5 in the 32-bit containers. The frozen build drops WebEngine, Qt3D, Charts, QML, SQL, PDF, the Qt translation tables, the GTK theme plugin, image-format and embedded platform plugins, and strips the symbol tables; the AppImage lands at 53.3 MB against 51.6 MB before, while the Windows installer drops to 35.3 MB from 37.5 MB. Idle memory measured 157 MB against 134 MB before — Qt 6's libraries are larger; idle CPU is unchanged. |
 | **v4.4.2** | 2026-11-14 | **The update prompt got a progress window, and updates now use the system proxy.** Answering "yes" to "a new version is available" used to open Settings, where you had to press a second button and watch a percentage line; it now opens a download window with a real progress bar, verifies, installs, restarts and exits. The other half is why it was slow: on Linux the desktop keeps its proxy in gsettings or `kioslaverc`, while Python's urllib only reads environment variables, so the browser flew through the proxy while the updater crawled along a direct connection (4% of 37 MB in 30 seconds). `system_proxy()` now reads all three, the download mirror stops forcing a direct connection, a failed proxy falls back to direct once, and direct connections resolve **IPv4 first** — the same file measured 142 KB/s over IPv6 and 2.5 MB/s over IPv4 from this network, while browsers hide the difference with Happy Eyeballs. The same 37 MB file now downloads at 3 MB/s direct and 15 MB/s through the proxy. The startup check became a proper switch with a line underneath saying manual checks still work when it is off, plus a frequency picker (every launch / daily / weekly). |

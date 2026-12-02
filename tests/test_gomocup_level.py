@@ -112,10 +112,14 @@ def test_reserve_sec_tracks_a_runtime_edit(client, monkeypatch):
 
 
 def test_analyze_wire_format_matches_compute(client):
-    """复盘那条路的报文与对局**逐字相同**（只有 ``type`` 一字之差）。
+    """复盘那条路的报文与对局逐字相同，**证明搜索的四个键除外**。
 
     复盘强度必须与对局用同一套配置，"用某一档复盘"这句话才有确定的含义。新加
     的键要两边都到 —— 只补一处会让复盘按另一套时间管理跑。
+
+    例外是证明搜索：`proof_mode` / `proof_time` / `proof_nodes` / `proof_full`
+    只在 `compute` 下发。复盘要的是逐候选分值，证明搜索会改写最终着法，不能
+    让它插手（见 `test_proof_config.py::test_analyze_never_sends_proof`）。
     """
     board = _board(_MIDGAME)
     cfg = engine._cfg_for(engine.GOMOCUP_LEVEL)
@@ -123,6 +127,11 @@ def test_analyze_wire_format_matches_compute(client):
     b = client._search_request("analyze", board, WHITE, cfg)
     assert a.pop("type") == "compute"
     assert b.pop("type") == "analyze"
+    proof_keys = {"proof_mode", "proof_time", "proof_nodes", "proof_full"}
+    assert set(a) - set(b) == proof_keys
+    assert not (set(b) & proof_keys)
+    for key in proof_keys:
+        a.pop(key, None)
     assert a == b
 
 

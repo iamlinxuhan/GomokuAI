@@ -777,6 +777,12 @@ jobs:
           # `body` 与 `generate_release_notes` 同时给：GitHub 把自动生成的
           # 变更清单**接在** body 后面，所以这段说明排在 Release 页最上方。
           body: |
+            ### v4.6.0 重点
+
+            - DFPN 证明搜索从「初级」起默认开启（VCT），按难度分快速/完备两级。
+            - 修好「双方都有成五点」时 VCT 直接放弃的问题。
+            - 自定义难度新增「证明完备性」开关。
+
             Windows 与 Linux 都是稳定版；没有 macOS 版。
 
             ### 每个平台的最省事一份

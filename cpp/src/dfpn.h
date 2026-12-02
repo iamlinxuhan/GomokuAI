@@ -59,6 +59,11 @@ struct DfpnConfig {
     int64_t nodeCap = 1000000;
     //: 从根算起的最大手数。超过即 UNKNOWN。
     int maxDepth = MAX_PLY - 2;
+    //: 守方应手集是否完备（枚举全部空点）。
+    //:   true  —— 完备证明：任何时候都枚举全部空点。慢，但结论严格。
+    //:   false —— 快速模式：只在攻方有活三以上时收缩到威胁相关点；攻方没有
+    //:            当前威胁（自由着法层）仍枚举全部空点。用于低档预算。
+    bool fullDefender = true;
 };
 
 struct ProofResult {

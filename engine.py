@@ -178,23 +178,44 @@ DIFFICULTY = {
     # 入门档的 `bias` 是另一回事：它在本轮之前就存在，且是那一档**刻意的性格**
     # （"贪吃系数"，深度 2 的贪心），本轮不动它。它唯一的真实缺陷是 B23。
     2: dict(name="初级", time=3.0, max_depth=4, vcf_budget=0.3, qply=4,
-            enhance=False, proof_mode=0, bias=None),
+            enhance=False, proof_mode=2, proof_time=2.0,
+            proof_nodes=5_000_000, proof_full=0, bias=None),
     3: dict(name="中级", time=7.0, max_depth=10, vcf_budget=0.5, qply=8,
-            enhance=False, proof_mode=0, bias=None),
+            enhance=False, proof_mode=2, proof_time=4.0,
+            proof_nodes=10_000_000, proof_full=0, bias=None),
     # ---- 以下两档开启增强搜索 ----
     #
     # 增强 = LMR（只削减安静着法）+ 强制着法延伸 + 双路桶置换表 + 时间管理。
     # 时限**一分没涨**：15 s 与 20 s 是原值，所以层数的提升只可能来自算法。
     # 这是用户那句"要真的提升算法强度，不是把时限堆高"的直接落实。
+    # ---- 初级及以上默认启用 VCT 证明搜索 ----
+    #
+    # 2026-12 的两份失败日志暴露了一个共同的失败形态：对手一手安静的活三布局
+    # （M8 / E13）造出 VCT 级的长杀，主搜索在 4–10 层内看不见，等看见时已经
+    # 挡不住。DFPN 的 VCT 模式在这两个局面上能证明出「对手必胜」：
+    #
+    #   白 H13 后（黑先）  4.4 万节点、约 1–2 秒    WIN
+    #   白 G8  后（黑先）  24.6 万节点、约 5.8 秒  WIN
+    #
+    # 更早的决策点（白 K12 / F12 之后）也能证出，但需要 60–120 秒，只适合
+    # Gomocup 档。因此第 2–6 档按预算给不同的 proof_time：初级/中级大概率在
+    # 预算内拿不到证明（3 s / 7 s 的证明上限只有 ~1.3 s / ~3 s），但保持开启，
+    # 能接住的近节点就接；高级/宗师/Gomocup 才装得下 5 s 级的证明。
+    #
+    # ⚠️ 证明搜索开启后，``enhanced == 0`` 的 C++↔Python 逐字一致只在
+    # ``proof_mode = 0`` 时成立。``tools/positions.py`` 那条护栏必须显式关掉
+    # 证明搜索再比，不能直接拿 ``_cfg_for(2)`` 的结果对拍。
     4: dict(name="高级", time=15.0, max_depth=24, vcf_budget=1.5, qply=10,
-            enhance=True, proof_mode=0, bias=None),
+            enhance=True, proof_mode=2, proof_time=6.0, proof_nodes=5_000_000,
+            proof_full=1, bias=None),
     # 宗师：全火力。**它的棋力要靠算法改进挣，不靠把时间堆到 20 秒** ——
     # 实测过堆时间这条路：预算 6.5s→14.5s 只多 1 层，15s→20s 在宽局面上
     # 0 层，B4 上古与宗师给出逐字相同的着法与分值。当前算法在约 6 层饱和，
     # 所以这一档的真正上限由搜索能到多深决定 —— 兑现它的就是这一档的
     # `enhance=True`（见 `cpp/src/search.cpp` 的 LMR 段与延伸段）。
     5: dict(name="宗师", time=20.0, max_depth=24, vcf_budget=3.0, qply=12,
-            enhance=True, proof_mode=0, bias=None),
+            enhance=True, proof_mode=2, proof_time=8.0, proof_nodes=20_000_000,
+            proof_full=1, bias=None),
     # Gomocup：**长考档**，为 2027 年参加 Gomocup 做铺垫，同时也是项目本身的一次
     # 算力压榨。单手上限取该赛事的决赛圈口径（300 秒一手 / 1000 秒一局）。
     #
@@ -222,7 +243,9 @@ DIFFICULTY = {
     # 下来深度在预算远未用尽时就停住，问题在算法不在时钟** —— 那时要动的是
     # 着法排序与剪枝，不是把这一档的数字再堆高。
     6: dict(name="Gomocup", time=300.0, max_depth=40, vcf_budget=30.0,
-            qply=16, enhance=True, proof_mode=0, bias=None, reserve_sec=20.0),
+            qply=16, enhance=True, proof_mode=2, proof_time=120.0,
+            proof_nodes=100_000_000, proof_full=1, bias=None,
+            reserve_sec=20.0),
 }
 
 #: 档位 → 中文名。UI 的难度卡与面板读数都用它，避免"3 级"这种脱离语境的编号。
@@ -325,8 +348,9 @@ CUSTOM_LEVEL = 7
 #: 重排"都输 6—14，见 ``DIFFICULTY`` 里 B24 那段注释）。把它做成旋钮，等于请
 #: 用户亲手把 AI 调坏。
 _CUSTOM_DEFAULT = dict(name="自定义", time=20.0, max_depth=24,
-                       vcf_budget=3.0, qply=12, enhance=True, proof_mode=0,
-                       bias=None)
+                       vcf_budget=3.0, qply=12, enhance=True,
+                       proof_mode=2, proof_time=8.0,
+                       proof_nodes=20_000_000, proof_full=True, bias=None)
 
 _CUSTOM_CFG = dict(_CUSTOM_DEFAULT)
 
@@ -1058,6 +1082,8 @@ class _ServerClient:
                 req["proof_time"] = max(0.0, float(cfg["proof_time"]))
             if "proof_nodes" in cfg:
                 req["proof_nodes"] = max(0, int(cfg["proof_nodes"]))
+            if "proof_full" in cfg:
+                req["proof_full"] = 1 if cfg["proof_full"] else 0
         return req
 
     def _run(self, req, cancel):

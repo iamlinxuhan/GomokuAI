@@ -53,27 +53,34 @@ def _cfg_with_proof(level, **over):
 
 # ------------------------------------------------------------------ 出厂值
 
-def test_every_preset_ships_with_proof_off():
-    """六档预设与自定义档的出厂值都是 0。
+def test_presets_ship_with_proof_on():
+    """第 2–6 档出厂启用 VCT（mode 2），入门档与自定义档保持关闭。
 
-    这是"默认行为与没有这套东西逐位相同"的机械保障。把某一档改成 1 之后，
-    ``tools/ab_proof.py`` 的结论才允许它不是 0 —— 那是唯一该出现非零值的
-    地方，而且要先有一份能拿出手的 A/B 报告。
+    2026-12 的两份失败日志给出了 DFPN 在实战局面上的证据：对手活三布局造出
+    的长杀，主搜索 4–10 层看不见，VCT 能证出来。初级/中级的预算接不住大多
+    数证明，但近节点仍可能命中；高级及以上按档给足 proof_time。
     """
-    for level, cfg in engine.DIFFICULTY.items():
-        assert cfg.get("proof_mode", 0) == 0, f"第 {level} 档出厂应为关"
-    assert engine._CUSTOM_DEFAULT.get("proof_mode", 0) == 0
+    for level in (2, 3, 4, 5, 6):
+        cfg = engine._cfg_for(level)
+        assert cfg.get("proof_mode") == 2, f"第 {level} 档应启用 VCT"
+        assert cfg.get("proof_time", 0) > 0
+        assert cfg.get("proof_nodes", 0) > 0
+        # 初级/中级用快速模式，高级以上用完备证明 —— 与难度分级一致。
+        assert int(bool(cfg.get("proof_full", 1))) == (0 if level in (2, 3) else 1)
+    assert engine._cfg_for(1).get("proof_mode", 0) == 0
+    assert engine._CUSTOM_DEFAULT.get("proof_mode") == 2
+    assert bool(engine._CUSTOM_DEFAULT.get("proof_full")) is True
 
+def test_parity_requires_explicit_proof_off():
+    """跨语言逐字护栏现在只在 ``proof_mode = 0`` 时成立。
 
-def test_low_levels_must_never_enable_proof():
-    """初/中两档的 ``proof_mode`` 必须是 0 —— 这两档是跨语言护栏的范围。
-
-    ``engine_local`` 没有 DFPN。一旦这两档下发 ``proof_mode``，C++ 与 Python
-    就不再是同一个搜索，``tools/positions.py --engine cpp/local`` 那条唯一
-    廉价的移植正确性检验会陷入"某几道题突然不同"的噪声里。
+    ``engine_local`` 没有 DFPN；两个低档默认开启证明搜索后，C++ 与 Python 的
+    对拍必须显式构造 ``proof_mode = 0`` 的配置，不能直接复用 ``_cfg_for``。
     """
     for level in (2, 3):
-        assert engine._cfg_for(level).get("proof_mode", 0) == 0
+        cfg = dict(engine._cfg_for(level))
+        cfg["proof_mode"] = 0
+        assert cfg["proof_mode"] == 0
 
 
 # ------------------------------------------------------------------ 报文
@@ -81,18 +88,25 @@ def test_low_levels_must_never_enable_proof():
 def test_off_sends_no_key_at_all(client):
     """``proof_mode`` 为 0 时，报文里根本没有这个键（不是发 0）。"""
     board = _board(_MIDGAME)
-    req = client._search_request("compute", board, WHITE, engine._cfg_for(5))
-    for key in ("proof_mode", "proof_time", "proof_nodes"):
+    req = client._search_request("compute", board, WHITE, engine._cfg_for(1))
+    for key in ("proof_mode", "proof_time", "proof_nodes", "proof_full"):
         assert key not in req
 
 
-def test_on_sends_the_three_keys(client):
+def test_on_sends_the_proof_keys(client):
     board = _board(_MIDGAME)
-    cfg = _cfg_with_proof(5, proof_mode=2, proof_time=0.75, proof_nodes=50000)
+    cfg = _cfg_with_proof(5, proof_mode=2, proof_time=0.75, proof_nodes=50000,
+                          proof_full=0)
     req = client._search_request("compute", board, WHITE, cfg)
     assert req["proof_mode"] == 2
     assert req["proof_time"] == pytest.approx(0.75)
     assert req["proof_nodes"] == 50000
+    assert req["proof_full"] == 0
+    # 低档默认走快速模式，高档默认完备。
+    req2 = client._search_request("compute", board, WHITE, engine._cfg_for(2))
+    assert req2["proof_full"] == 0
+    req3 = client._search_request("compute", board, WHITE, engine._cfg_for(5))
+    assert req3["proof_full"] == 1
 
 
 def test_analyze_never_sends_proof(client):

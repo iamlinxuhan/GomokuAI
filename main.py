@@ -1750,7 +1750,7 @@ class SettingsDialog(QDialog):
 
 # ==================== 自定义难度 ====================
 #
-# 五项参数取自 ``engine._search_request`` 真正会下发的那些键 —— 一个键都不多。
+# 七项参数取自 ``engine._search_request`` 真正会下发的那些键 —— 一个键都不多。
 # 每项都在下面标出**两份引擎是否都认它**，因为这两件事不一样：
 #  ``time`` / ``max_depth`` / ``vcf_budget`` / ``qply``  两份都读
 #  ``enhance``（LMR + 强制着法延伸）                     只有 C++ 有
@@ -1771,6 +1771,15 @@ _CUSTOM_OPTIONS = (
      ("choice", ((0.0, "关"), (0.3, "低"), (0.5, "中"), (1.5, "高"), (3.0, "满")))),
     ("enhance", "增强搜索（LMR + 强制着法延伸）",
      ("choice", ((False, "关"), (True, "开")))),
+    # 证明搜索：0 关、1 只证明 VCF、2 证明 VCT（含活三）。
+    # 预算（proof_time / proof_nodes）不单独做成滑杆 —— 它按档位的剩余时间
+    # 自动封顶，用户只需要决定"开不开、开到哪一层"。
+    ("proof_mode", "证明搜索（VCF / VCT）",
+     ("choice", ((0, "关"), (1, "VCF"), (2, "VCT")))),
+    # 完备性：完备 = 守方枚举全部空点，结论严格但慢；快速 = 只在攻方有活三
+    # 以上时收缩应手集。低档预算用快速，高档用完备。
+    ("proof_full", "证明完备性",
+     ("choice", ((False, "快速"), (True, "完备")))),
 )
 
 #: 每项参数在**当前取值**下要不要挂一句说明。空串表示不挂。
@@ -1786,6 +1795,13 @@ _CUSTOM_HINTS = {
         if float(v) <= 0.0 else ""),
     "enhance": lambda v: (
         "" if v else "关掉后与「高级」的搜索方式一致。"),
+    "proof_mode": lambda v: (
+        "证明搜索在后台线程运行，最多占用本手剩余预算的一半；只有拿到可证的"
+        "胜着才会改写走法，算不完不影响主搜索。" if int(v) != 0
+        else "关掉后只剩主搜索，看不见 20 手以上的 VCT 长杀。"),
+    "proof_full": lambda v: (
+        "完备：守方枚举全部空点，结论严格，预算高时更慢。"
+        if v else "快速：只在攻方有活三以上时收缩应手集，低档预算用。"),
 }
 
 
@@ -1809,7 +1825,7 @@ def _build_custom_row(label, spec, current, parent=None):
 def _custom_engine_note():
     """自定义弹窗底部那行「这份配置能生效到哪一步」。"""
     if engine.binary_path():
-        return ("五项参数随每次搜索下发给 C++ 引擎；其中增强搜索只有 C++ 有。")
+        return ("七项参数随每次搜索下发给 C++ 引擎；其中增强搜索与证明搜索只有 C++ 有。")
     return ("没找到 C++ 引擎，本机将退回本地 Python：自定义参数基本不生效，"
             "本地会按自己最强的一档跑（15 秒 / 深度 24）。")
 
@@ -1899,7 +1915,7 @@ def _save_board_size(n: int) -> None:
 
 
 class CustomDifficultyDialog(QDialog):
-    """自定义算法与难度：五项参数 + 恢复默认 / 取消 / 确定。
+    """自定义算法与难度：七项参数 + 恢复默认 / 取消 / 确定。
 
     打开时用**当前的**自定义配置回显，所以"改第二次"是在上次的基础上改。
     「确定」把结果放进 ``self.chosen``，由调用方写回引擎并开局；「取消」什么都不动。
@@ -1920,7 +1936,7 @@ class CustomDifficultyDialog(QDialog):
 
     def _build(self):
         body = Screen(title="自定义算法和难度",
-                      subtitle="五项参数随每次搜索下发，只影响这一档",
+                      subtitle="七项参数随每次搜索下发，只影响这一档",
                       backdrop=False, parent=self)
 
         for key, label, spec in _CUSTOM_OPTIONS:

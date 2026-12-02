@@ -404,9 +404,16 @@ int32_t Engine::quiesce(Board& bd, int32_t alpha, int32_t beta, int me, int ply,
     } else {
         cand = hotPoints(myBits, opBits) | hotPoints(opBits, myBits);
         if (cand.none()) return evaluate(bd, me);
-        best = evaluate(bd, me);
-        if (best >= beta) return best;
-        if (best > alpha) alpha = best;
+        if (threatExt_ && bd.threatPower[opp - 1] > 0) {
+            // 对手有活三以上：这一步是强制应手，不允许 stand-pat 把威胁
+            // 当成已解决。候选集里已含对手的威胁点（占住即挡）与我方的
+            // 反冲四点，搜索会自己判断哪条线能撑住。
+            best = -INF;
+        } else {
+            best = evaluate(bd, me);
+            if (best >= beta) return best;
+            if (best > alpha) alpha = best;
+        }
     }
 
     for (int wi = 0; wi < Bits361::WORDS; ++wi) {
@@ -878,6 +885,7 @@ int Engine::think(const uint8_t* board, int me, const SearchConfig& cfg,
         enhanced_ = cfg.enhanced != 0;
         lmr_ = enhanced_ && cfg.lmr != 0;
         extend_ = enhanced_ && cfg.extend != 0;
+        threatExt_ = cfg.threatExt != 0;
         iterRootDepth_ = 0;
         timedOut_ = false;
         nodes_ = 0;
@@ -1025,6 +1033,7 @@ int Engine::think(const uint8_t* board, int me, const SearchConfig& cfg,
             DfpnConfig pc;
             pc.mode = cfg.proofMode;
             pc.nodeCap = cfg.proofNodes;
+            pc.fullDefender = cfg.proofFull != 0;
             const double remain = deadline_ - nowSec();
             pc.timeLimit = std::max(0.02, std::min(cfg.proofTime,
                                                   remain * 0.5));

@@ -274,6 +274,8 @@ SearchConfig readConfig(const json::Value& req) {
         static_cast<int>(clampI(static_cast<int64_t>(num("lmr", 0)), 0, 1));
     cfg.extend =
         static_cast<int>(clampI(static_cast<int64_t>(num("extend", 0)), 0, 1));
+    cfg.threatExt =
+        static_cast<int>(clampI(static_cast<int64_t>(num("threat_ext", 0)), 0, 1));
     // 开局书：默认 0 → 不发这个键的老客户端行为一个 bit 都没变。
     cfg.useBook =
         static_cast<int>(clampI(static_cast<int64_t>(num("book", 0)), 0, 1));
@@ -284,6 +286,8 @@ SearchConfig readConfig(const json::Value& req) {
     cfg.proofNodes = clampI(static_cast<int64_t>(num("proof_nodes",
                                                      double(1000000))),
                             0, int64_t(1) << 32);
+    cfg.proofFull = static_cast<int>(
+        clampI(static_cast<int64_t>(num("proof_full", 1)), 0, 1));
 #if GOMOKU_BAN
     // 官方开局线是按无禁手口径公布的，套到 RIF 禁手上可能让黑方走出禁手。
     // 禁手二进制**忽略**这个开关，与 Python 的 `engine_ban.USE_OPENING_BOOK`

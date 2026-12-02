@@ -4,7 +4,7 @@
 打包脚本往 ``--paths`` 的临时目录里写一个一行的 ``_build_version.py``（与
 ``_build_flavor.py`` 同一个机制）::
 
-    APP_VERSION = "4.4.0"
+    APP_VERSION = "4.6.0"
     BUILD_CHANNEL = "github"      # github / msix / source
 
 源码运行时这个模块不存在，于是落到下面那份兜底值：
