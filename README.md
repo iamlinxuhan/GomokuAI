@@ -34,8 +34,8 @@ Ed25519 signature.
 - **Difficulty** — six presets (Entry → Gomocup) plus a custom level
 - **Modes** — AI, local two-player, LAN, plus a headless server
 - **Platforms** — Windows 10/11, Linux (x86_64, aarch64, x32, armv7)
-- **Tests** — 706 passing (non-perf), plus a headless UI suite and a 4-size ×
-  3-path end-to-end run
+- **Tests** — about 735 non-perf test cases (the count changes with the suite),
+  plus a headless UI suite and a 4-size × 3-path end-to-end run
 - **Licence** — GPL-3.0-or-later
 
 ---
