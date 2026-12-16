@@ -55,9 +55,9 @@ REPO = "iamlinxuhan/GomokuAI"
 API_LATEST = f"https://api.github.com/repos/{REPO}/releases/latest"
 RELEASES_PAGE = f"https://github.com/{REPO}/releases"
 GITHUB_DOWNLOAD = f"https://github.com/{REPO}/releases/download"
-SITE_PAGE = "https://www.linxuhan.top/GomokuAI/"
+SITE_PAGE = "https://www.linxuhan.com/GomokuAI/"
 SITE_VERSION = f"{SITE_PAGE}version.json"
-MIRROR_BASE = "https://dl.linxuhan.top/GomokuAI"
+MIRROR_BASE = "https://dl.linxuhan.com/GomokuAI"
 SUMS_ASSET = "SHA256SUMS"
 SIG_ASSET = "SHA256SUMS.sig"
 
@@ -1136,10 +1136,10 @@ def _selftest() -> int:
     # ---- 代理
     #: 镜像与 GitHub 走同一条策略：显式配置最优先，其次系统代理。
     check("显式代理覆盖下载镜像",
-          _proxy_for("https://dl.linxuhan.top/GomokuAI/v1/x.exe", "127.0.0.1:7897"),
+          _proxy_for("https://dl.linxuhan.com/GomokuAI/v1/x.exe", "127.0.0.1:7897"),
           "127.0.0.1:7897")
     check("显式直连镜像",
-          _proxy_for("https://dl.linxuhan.top/GomokuAI/v1/x.exe", "direct"),
+          _proxy_for("https://dl.linxuhan.com/GomokuAI/v1/x.exe", "direct"),
           "direct")
     check("显式代理覆盖 GitHub",
           _proxy_for("https://github.com/a/b", "socks5://127.0.0.1:1"),
