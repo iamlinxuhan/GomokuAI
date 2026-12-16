@@ -16,7 +16,7 @@ Windows 与 Linux 提供正式安装包，**自动更新**以 Ed25519 签名作�
 ![Python](https://img.shields.io/badge/Python-3.11%20%7C%203.13-blue)
 ![PySide6](https://img.shields.io/badge/PySide6-6.x-green)
 ![NumPy](https://img.shields.io/badge/NumPy-✓-orange)
-![Version](https://img.shields.io/badge/version-4.6.0-brightgreen)
+![Version](https://img.shields.io/badge/version-4.6.1-brightgreen)
 ![License](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)
 
 > **macOS 用户请注意：本仓库不提供 macOS 版**（从未在 macOS 上开发或验证过）。
@@ -554,6 +554,7 @@ Gomocup 2026 开局线（`data/gomocup_2026.json` 及其两份生成镜像）转
 
 | 版本 | 日期 | 内容 |
 |---|---|---|
+| **v4.6.1** | 2026-12-16 | **自动更新改用 `linxuhan.com` 新域名。** `updater.py` 里的站点地址与下载镜像改为 `www.linxuhan.com/GomokuAI` 与 `dl.linxuhan.com/GomokuAI`（旧 `.top` 域名已迁移）；v4.6.0 客户端仍会查询旧地址，这一版用于把新端点装到用户机器上。其余与 v4.6.0 相同。 |
 | **v4.6.0** | 2026-12-03 | **DFPN 证明搜索从初级起默认开启，并修好「双方都有成五点」时的早退。** 旧版 VCT 看到对手能成五就直接判 `NO_WIN`（降级为 `UNKNOWN`），一个节点都不展开；现在单个挡点会作为攻方唯一候选继续搜索，多个成五点仍判死。初级/中级用快速模式（只在攻方有活三以上时收缩守方应手，2 s / 4 s），高级/宗师/Gomocup 用完备模式（守方枚举全部空点，6 s / 8 s / 120 s）；自定义难度新增「证明完备性」开关。回放证据：白 H13 后 4.4 万节点、白 G8 后 5.9 秒 / 24.5 万节点证明黑方必胜；更早的决策点需要 60–120 秒，只适合 Gomocup。旧 A/B 仍为 0 次接管，但自对弈没有覆盖这类「对手造 20 手以上 VCT 长杀」的失败形态。 |
 | **v4.5.1** | 2026-11-17 | **修好 v4.5.0 的 Linux 与 32 位包启动即崩。** 打包排除里删掉了 `numpy._core._multiarray_tests`，而 Linux 容器用的 apt numpy 1.24 在注册 docstring 时会 import 它；冻结后在窗口出现前就 `ModuleNotFoundError`。现在撤销了 numpy 的排除，其余不变。 |
 | **v4.5.0** | 2026-11-17 | **界面迁移到 Qt 6（PySide6），32 位构建保留 PyQt5。** `qt_compat` 统一收口：有 PySide6 就用，i386/armv7 没有 Qt 6 轮子时退回 PyQt5；信号仍叫 `pyqtSignal`，界面代码里没有绑定判断。打包同样分流：64 位装 `PySide6-Essentials`，32 位容器用 apt 的 PyQt5。冻结产物排掉 WebEngine、Qt3D、Charts、QML、SQL、PDF、Qt 翻译表、GTK 主题插件、图片格式与嵌入式平台插件，并 strip 符号表；AppImage **53.3 MB**（上一版 51.6 MB），Windows 安装包 35.3 MB（上一版 37.5 MB）。空闲内存实测 157 MB（此前 134 MB），Qt 6 的库本身更大；空闲 CPU 持平。 |

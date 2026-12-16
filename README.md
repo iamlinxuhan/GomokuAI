@@ -21,7 +21,7 @@ Ed25519 signature.
 ![Python](https://img.shields.io/badge/Python-3.11%20%7C%203.13-blue)
 ![PySide6](https://img.shields.io/badge/PySide6-6.x-green)
 ![NumPy](https://img.shields.io/badge/NumPy-✓-orange)
-![Version](https://img.shields.io/badge/version-4.6.0-brightgreen)
+![Version](https://img.shields.io/badge/version-4.6.1-brightgreen)
 ![License](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)
 
 > **macOS users: this repository ships no macOS build** (it has never been
@@ -637,6 +637,7 @@ repository is ours.
 
 | Version | Date | Contents |
 |---|---|---|
+| **v4.6.1** | 2026-12-16 | **Automatic updates moved to the new `linxuhan.com` domain.** The site and download mirror URLs in `updater.py` now point to `www.linxuhan.com/GomokuAI` and `dl.linxuhan.com/GomokuAI` (the old `.top` domain has migrated); existing v4.6.0 clients still check the old address, so this release installs the new endpoint. Nothing else changed from v4.6.0. |
 | **v4.6.0** | 2026-12-03 | **DFPN proof search is on by default from Beginner upward, and the mutual-five early exit is fixed.** VCT used to return `NO_WIN` (degraded to `UNKNOWN`) as soon as the opponent could make five, expanding a single node; a lone block point is now the attacker's only candidate and the search continues, while two or more five points still lose. Beginner/Intermediate use the fast mode (defender set shrinks only while the attacker has a live three or better, 2 s / 4 s); Advanced/Grandmaster/Gomocup use the complete mode (every empty point, 6 s / 8 s / 120 s). The custom difficulty gained a proof-completeness switch. Replay evidence: White's H13 position is proved in 44k nodes, White's G8 position in 5.9 s / 245k nodes; earlier decision points need 60–120 s and are Gomocup-only. The old A/B still shows zero takeovers, but self-play did not cover this "opponent builds a 20-ply VCT kill" failure mode. |
 | **v4.5.1** | 2026-11-17 | **Fixed the v4.5.0 Linux and 32-bit builds crashing on startup.** The packaging excludes cut `numpy._core._multiarray_tests`, which numpy 1.24 — the apt build used inside the Linux containers — imports while registering docstrings; the frozen app died with `ModuleNotFoundError` before the window opened. The numpy excludes are gone; nothing else changed. |
 | **v4.5.0** | 2026-11-17 | **The UI moved to Qt 6 (PySide6), with PyQt5 kept for 32-bit builds.** A single `qt_compat` module picks PySide6 wherever it exists and falls back to PyQt5 on i386/armv7, which have no Qt 6 wheels; signals keep their `pyqtSignal` names, so the UI code carries no binding checks. Packaging follows the same split: `PySide6-Essentials` on 64-bit, apt's PyQt5 in the 32-bit containers. The frozen build drops WebEngine, Qt3D, Charts, QML, SQL, PDF, the Qt translation tables, the GTK theme plugin, image-format and embedded platform plugins, and strips the symbol tables; the AppImage lands at 53.3 MB against 51.6 MB before, while the Windows installer drops to 35.3 MB from 37.5 MB. Idle memory measured 157 MB against 134 MB before — Qt 6's libraries are larger; idle CPU is unchanged. |
